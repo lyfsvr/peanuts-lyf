@@ -80,7 +80,7 @@ fail:
 // only while the beat is on: read here with getenv at every submission, the two scans were about 4 % of the replay thread in Rhythm Heaven Groove's RPG mode
 // (about 24 submissions a frame). Off, the floor lapses within the kernel's interval
 void peanuts_gpu_floor_beat(int pct, int ms) {
-    if (pct <= 0 || g_state < 0) return;
+    if (pct < 80 || g_state < 0) return;
     uint64_t now = mono_ns();
     if (g_state && now - g_last_ns < (uint64_t)ms * 1000000ull) return;
     pthread_mutex_lock(&g_mu);
