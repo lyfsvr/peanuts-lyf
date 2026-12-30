@@ -1,9 +1,5 @@
 // Android input → the host's pad, touch and motion state, the pure part (no Android or JNI headers, no host state), so tests/t_android_input.c checks it on the Mac.
 // input_android.c feeds it from the launcher's events and publishes the results through dm_input.h / front.h.
-#pragma once
-#include <stddef.h>
-#include <stdint.h>
-#include "../dm_input.h"
 
 // Android's own numbers (android/keycodes.h, android/input.h), repeated so the Mac build needs no NDK
 enum {
@@ -53,6 +49,7 @@ int nxin_pad_axes(nxin_pad *p, const int *axes, const float *values, int n);
 void nxin_pad_out(nxin_pad *p, float deadzone, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 void nxin_pad_out_ex(nxin_pad *p, float deadzone, float anti_l, float anti_r, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 void nxin_stick(float x, float y, float deadzone, int32_t *ox, int32_t *oy);   // one stick, Android axes in (y down), Switch axes out (y up)
+
 void nxin_stick_ex(float x, float y, float deadzone, float anti_deadzone, int32_t *ox, int32_t *oy);
 
 // Each stick its own dead zone, anti-dead zone and range (the launcher's Controllers page, per controller): range < 1 reaches full tilt before the edge
@@ -67,12 +64,12 @@ void nxin_stick_range(float x, float y, float deadzone, float anti_deadzone, flo
 // A data model the launcher draws: each control has a centre in normalized screen coordinates (0..1, origin top left) and a radius in units of the screen height,
 // so circles stay round on any aspect ratio. Touches that land on a control drive it; every other touch inside the game's picture is a touchscreen finger
 enum { NXT_BUTTON = 0, NXT_STICK = 1, NXT_DPAD = 2 };
-#define NXT_MAX 24
+
 typedef struct { int kind; uint64_t buttons; int stick; float x, y, r; char label[8]; } nxhost_touch_control;   // stick: 0 left, 1 right (NXT_STICK only)
 // ctl: the control the touch landed on, or -1 for a touchscreen finger in slot (dm_touch id), -2 for a touch outside both. A finger that landed on a stick drives it for
 // its whole life; one that landed on a button or the D-pad presses what lies under it now (on: control bits, dir: its D-pad's directions) and slides from control to control.
 // size: the contact's diameter in units of the screen height (0: none reported)
-typedef struct { int id, ctl, slot; float x, y, size; uint32_t on; uint64_t dir; } nxin_pointer;
+typedef struct { int id, ctl, slot; float x, y, ax, ay, size; uint32_t on; uint64_t dir; } nxin_pointer;
 enum { NXT_FINGER_POINT = 0, NXT_CONTACT_AREA = 1, NXT_BOTH = 2 };   // how a finger on the buttons and the D-pad is read (nxin_touch_tune)
 typedef struct {
     nxhost_touch_control c[NXT_MAX]; int n;
@@ -108,6 +105,7 @@ int nxin_touch_event2(nxin_touch *t, int action, int id, float x, float y, float
 void nxin_touch_tune(nxin_touch *t, int pair, int diagonal, int dpad_slide, int method, int contact);
 void nxin_touch_pad(const nxin_touch *t, uint64_t *buttons, int32_t *lx, int32_t *ly, int32_t *rx, int32_t *ry);
 typedef struct { uint32_t id; float x, y; } nxin_finger;   // the same layout as front.h's dm_touch
+
 int nxin_touch_fingers(const nxin_touch *t, nxin_finger *out, int max);   // touchscreen fingers in the picture's normalized coordinates
 
 // ---------- Motion ----------
