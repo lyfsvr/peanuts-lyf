@@ -392,7 +392,7 @@ DM_VK_GPL_PROBE	developer	Diagnostics			text			both
 DM_VK_GPUPROF	developer	Diagnostics			text			both						
 DM_VK_GPUPROF_LIST	developer	Diagnostics			text			both						
 DM_VK_GPUPROF_SPLIT	developer	Diagnostics			text			both						
-DM_VK_GPU_FLOOR	developer	Graphics			text			both						
+DM_VK_GPU_FLOOR	advanced	Performance	GPU 100% clock lock	the phone heats up at 30 FPS (Off lets the GPU downclock; On locks max GPU clock)	toggle	Off=0;On=100	Auto (On)	both						
 DM_VK_GPU_FLOOR_ADPF	developer	Graphics			text			both						
 DM_VK_GPU_FLOOR_AUTO	developer	Graphics			text			both						
 DM_VK_GPU_FLOOR_HI	developer	Graphics			text			both						
