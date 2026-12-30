@@ -39,7 +39,7 @@ jobs:
           if [ -f scripts/tables.py ]; then python3 scripts/tables.py get; fi
 
       - name: Build native packer stage
-        run: zsh packer/android/build.sh "$RUNNER_TEMP/pack-work"
+        run: zsh scripts/ondevice-stage.sh "$RUNNER_TEMP/pack-work"
 
       - name: Build Custom Peanuts Native APK
         run: |
