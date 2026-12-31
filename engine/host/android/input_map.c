@@ -1,4 +1,8 @@
 // Android input → pad / touch / motion state, the pure part (input_map.h)
+#include "input_map.h"
+#include "../motion_fusion.h"
+#include <math.h>
+#include <string.h>
 
 uint64_t nxin_key_button(int k, int labelled) {
     switch (k) {
@@ -76,7 +80,6 @@ int nxin_pad_axis(nxin_pad *p, int axis, float v) {
     case AA_X: p->lx = v; return 1;
     case AA_Y: p->ly = v; return 1;
     case AA_Z: case AA_RX: p->rx = v; return 1;    // Android's key layouts put the right stick on Z / RZ; generic HID pads report RX / RY
-
     case AA_RZ: case AA_RY: p->ry = v; return 1;
     case AA_HAT_X: p->hat_x = v; return 1;
     case AA_HAT_Y: p->hat_y = v; return 1;
@@ -129,7 +132,14 @@ void nxin_pad_out(nxin_pad *p, float dz, uint64_t *buttons, int32_t *lx, int32_t
 // ---------- On-screen controls ----------
 // Reach (GRAB): a touch this close to a control's centre (times its radius) takes it. Hold: a control a finger presses counts this much larger for that finger, so a small
 // drift does not drop it and a slide to a neighbour moves over a little past the middle
-
+#define STICK_GRAB 1.4f
+#define STICK_FULL 0.8f   // full tilt at this fraction of the radius
+#define STICK_DEAD 0.1f
+#define DPAD_GRAB 1.3f
+#define DPAD_HOLD 1.4f
+#define DPAD_DEAD 0.2f   // the D-pad's dead spot in the middle, in radii (none with its centre on: nxin_touch_dpad_shape)
+#define BUTTON_GRAB 1.5f   // out to here only between two buttons that can be pressed together; alone a button reaches 1.0 radius
+#define BUTTON_HOLD 1.5f
 static void add(nxin_touch *t, int kind, uint64_t b, int stick, float x, float y, float r, const char *label) {
     if (t->n >= NXT_MAX) return;
     nxhost_touch_control *c = &t->c[t->n++];
@@ -198,7 +208,6 @@ static float span(const nxin_touch *t, int i, float x, float y, float *dx, float
 static float grab(const nxhost_touch_control *c) { return c->kind == NXT_STICK ? STICK_GRAB : c->kind == NXT_DPAD ? DPAD_GRAB : BUTTON_GRAB; }
 // Each button and D-pad's distance from a point in its own radii (held ones count their hold larger), or 1e9 when it is out of reach. A button reaches 1.0 radius; the
 // ring out to BUTTON_GRAB is only for the middle between two buttons that can be pressed together, so a touch just outside one button still goes to the game
-
 static int chordable(const nxhost_touch_control *a, const nxhost_touch_control *b) {
     const uint64_t face = DM_BTN_A | DM_BTN_B | DM_BTN_X | DM_BTN_Y, pad = DM_BTN_UP | DM_BTN_DOWN | DM_BTN_LEFT | DM_BTN_RIGHT;
     uint64_t u = a->buttons | b->buttons;
@@ -262,7 +271,6 @@ static void feel(const nxin_touch *t, nxin_pointer *p) {   // a finger on the bu
     if (t->method != NXT_FINGER_POINT) {   // the contact's centre and its four tips (none reported: the centre), each the one button or straight direction it lies on
         static const float o[5][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         float r = p->size * (float)t->contact / 200, a = aspect(t);
-
         for (int i = 0; i < 5; i++) on |= at_point(t, p, p->x + o[i][0] * r / a, p->y + o[i][1] * r, 0, 1, &dir);
     }
     p->on = on; p->dir = dir;
@@ -361,7 +369,6 @@ int nxin_touch_fingers(const nxin_touch *t, nxin_finger *out, int max) {
 // ---------- Motion ----------
 void nxin_motion_to_switch(int rotation, const float a[3], const float w[3], float acc[3], float rot[3]) {
     static const int orient[4] = {1, 3, 2, 4};   // Surface.ROTATION_0 / 90 (the phone's top to the left) / 180 / 270 → motion_phone_to_switch's UIInterfaceOrientation
-
     float g[3] = {-a[0] / 9.80665f, -a[1] / 9.80665f, -a[2] / 9.80665f};   // specific force → gravity's direction
     int o = orient[rotation & 3];
     motion_phone_to_switch(o, g, acc); motion_phone_to_switch(o, w, rot);
