@@ -2,7 +2,9 @@
 #include "input_map.h"
 #include "../motion_fusion.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
+#include <time.h>
 
 uint64_t nxin_key_button(int k, int labelled) {
     switch (k) {
@@ -282,8 +284,18 @@ static void tilt(nxin_touch *t, const nxin_pointer *p) {   // how far a finger t
     if (m < STICK_DEAD) sx = sy = 0;
     t->sx[c->stick] = sx; t->sy[c->stick] = sy;
 }
-static void swipe_tilt(nxin_touch *t, nxin_pointer *p) {   // relative swipe camera on right half / right stick
-    const float r = 0.08f;   // 8% of screen height = full camera speed (lower = faster)
+static uint64_t swipe_now_ns(void) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec; }
+static int g_swipe_sens = 100, g_swipe_accel = 100;
+static void swipe_env(void) {
+    const char *s = getenv("DM_SWIPE_SENS"), *a = getenv("DM_SWIPE_ACCEL");
+    g_swipe_sens = s && *s ? clampi(atoi(s), 25, 300) : 100;
+    g_swipe_accel = a && *a ? clampi(atoi(a), 0, 200) : 100;
+}
+static void swipe_tilt(nxin_touch *t, nxin_pointer *p) {   // relative swipe camera with velocity acceleration
+    float speed = sqrtf(p->vx * p->vx + p->vy * p->vy);
+    float boost = 1.0f + ((float)g_swipe_accel / 100.0f) * (speed * 0.6f > 1.8f ? 1.8f : speed * 0.6f);
+    float r = 0.08f / (((float)g_swipe_sens / 100.0f) * boost);
+    if (r < 0.015f) r = 0.015f;
     float a = aspect(t);
     float dx = (p->x - p->ax) * a, dy = p->y - p->ay;
     float sx = dx / r, sy = -dy / r, m = sqrtf(sx * sx + sy * sy);
@@ -321,8 +333,9 @@ int nxin_touch_event2(nxin_touch *t, int action, int id, float x, float y, float
     }
     if (action == AM_DOWN || action == AM_POINTER_DOWN) {
         if (k >= 0 || t->np >= 16) return 0;
+        swipe_env();
         nxin_pointer *p = &t->p[t->np++];
-        *p = (nxin_pointer){.id = id, .ctl = t->enabled ? hit(t, x, y) : -1, .slot = -1, .x = x, .y = y, .ax = x, .ay = y, .size = size};
+        *p = (nxin_pointer){.id = id, .ctl = t->enabled ? hit(t, x, y) : -1, .slot = -1, .x = x, .y = y, .ax = x, .ay = y, .t_ns = swipe_now_ns(), .size = size};
         if (p->ctl >= 0 && t->c[p->ctl].kind == NXT_STICK) {   // a stick has one finger
             for (int i = 0; i < t->np - 1; i++) if (t->p[i].ctl == p->ctl) { p->ctl = -2; return 0; }
         }
@@ -342,7 +355,18 @@ int nxin_touch_event2(nxin_touch *t, int action, int id, float x, float y, float
         return 2;
     }
     if (k < 0) return 0;
-    nxin_pointer *p = &t->p[k]; p->x = x; p->y = y; p->size = size;
+    nxin_pointer *p = &t->p[k];
+    float px = p->x, py = p->y;
+    p->x = x; p->y = y; p->size = size;
+    uint64_t now = swipe_now_ns();
+    float dt = (float)(now - p->t_ns) * 1e-9f;
+    if (dt >= 0.001f) {
+        if (dt > 0.05f) dt = 0.05f;
+        float ivx = ((x - px) * aspect(t)) / dt, ivy = (y - py) / dt;
+        p->vx = p->vx * 0.5f + ivx * 0.5f;
+        p->vy = p->vy * 0.5f + ivy * 0.5f;
+        p->t_ns = now;
+    }
     int r = (p->ctl >= 0 || p->ctl == -3) ? 1 : p->ctl == -1 ? 2 : 0;
     if (action == AM_MOVE) { if (r & 1) { if (p->ctl >= 0 && t->c[p->ctl].kind != NXT_STICK) feel(t, p); update(t); } return r; }
     if (action == AM_UP || action == AM_POINTER_UP) { t->p[k] = t->p[--t->np]; if (r & 1) update(t); return r; }
