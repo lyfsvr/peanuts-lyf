@@ -157,6 +157,7 @@ DM_MOTION_SENS	advanced	Input	Motion sensitivity		toggle			game		Game settings >
 DM_MOVIE_RGBA_NEON	developer	Diagnostics			text			both						
 DM_MOVIE_SKIP	developer	Diagnostics			text			both						
 DM_MOVIE_TRACE	developer	Diagnostics			text			both						
+DM_NO_PRIME_CORE	advanced	Performance	Exclude X4 prime core	phone heats up fast (On keeps threads on A720/A520 cores and avoids Cortex-X4)	toggle	Off=0;On=1	On	both						
 DM_NRO	developer	Game			text			both						
 DM_NRO_COLLECT_J	developer	Game			text			both						
 DM_NRO_DIR	developer	Diagnostics			text			both						
@@ -277,6 +278,8 @@ DM_SPLIT_TARGETED	developer	Packing			text			both
 DM_SPLIT_WORKER	developer	Diagnostics			text			both						
 DM_STALL_DUMP	developer	Diagnostics			text			both						
 DM_SVC	developer	Diagnostics			text			both						
+DM_SWIPE_ACCEL	advanced	Input	Swipe camera acceleration	fast swipes turn the camera further	number	0..200 %|0,50,100,150,200	100 %	both						
+DM_SWIPE_SENS	advanced	Input	Swipe camera sensitivity	camera swipe speed on the right half	number	25..300 %|50,100,150,200,250	100 %	both						
 DM_SWKBD_INLINE_DELAY	developer	Game			text			both						
 DM_SYMCHECK	developer	Diagnostics			text			both						
 DM_TABLES_STORE	internal	Diagnostics			text			both						repository tools only (scripts/tables.py)
