@@ -72,7 +72,7 @@ typedef struct { int kind; uint64_t buttons; int stick; float x, y, r; char labe
 // ctl: the control the touch landed on, or -1 for a touchscreen finger in slot (dm_touch id), -2 for a touch outside both. A finger that landed on a stick drives it for
 // its whole life; one that landed on a button or the D-pad presses what lies under it now (on: control bits, dir: its D-pad's directions) and slides from control to control.
 // size: the contact's diameter in units of the screen height (0: none reported)
-typedef struct { int id, ctl, slot; float x, y, ax, ay, size; uint32_t on; uint64_t dir; } nxin_pointer;
+typedef struct { int id, ctl, slot; float x, y, ax, ay, vx, vy, size; uint64_t t_ns; uint32_t on; uint64_t dir; } nxin_pointer;
 enum { NXT_FINGER_POINT = 0, NXT_CONTACT_AREA = 1, NXT_BOTH = 2 };   // how a finger on the buttons and the D-pad is read (nxin_touch_tune)
 typedef struct {
     nxhost_touch_control c[NXT_MAX]; int n;
