@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <linux/futex.h>
 #include <malloc.h>
+#include <sched.h>
 #include <semaphore.h>
 #include <stdatomic.h>
 #include <sys/mman.h>
@@ -249,10 +250,32 @@ void plat_slot_check(uint64_t off) {   // the load the rewritten code makes: [[t
 }
 
 // ---- Threads ----
+static cpu_set_t g_no_prime_set; static int g_no_prime_ready; static pthread_once_t g_no_prime_once = PTHREAD_ONCE_INIT;
+static void init_no_prime(void) {
+    const char *e = getenv("DM_NO_PRIME_CORE");
+    if (e && !strcmp(e, "0")) return;
+    long freq[64] = {0}, max_f = 0; int ncpu = 0, kept = 0;
+    for (int i = 0; i < 64; i++) {
+        char p[96], b[32]; snprintf(p, sizeof p, "/sys/devices/system/cpu/cpu%d/cpufreq/cpuinfo_max_freq", i);
+        int fd = open(p, O_RDONLY | O_CLOEXEC); if (fd < 0) break;
+        ssize_t n = read(fd, b, sizeof b - 1); close(fd);
+        freq[i] = n > 0 ? (b[n] = 0, atol(b)) : 0;
+        if (freq[i] > max_f) max_f = freq[i];
+        ncpu = i + 1;
+    }
+    if (ncpu < 4 || max_f <= 0) return;
+    CPU_ZERO(&g_no_prime_set);
+    for (int i = 0; i < ncpu; i++) if (freq[i] > 0 && freq[i] < max_f) { CPU_SET(i, &g_no_prime_set); kept++; }
+    if (kept >= 2) g_no_prime_ready = 1;
+}
+static void avoid_prime_core(void) {
+    pthread_once(&g_no_prime_once, init_no_prime);
+    if (g_no_prime_ready) sched_setaffinity(0, sizeof g_no_prime_set, &g_no_prime_set);
+}
 plat_thread_t plat_thread_of(pthread_t t) { return (plat_thread_t)pthread_gettid_np(t); }
 plat_thread_t plat_thread_self(void) { return (plat_thread_t)gettid(); }
 void plat_thread_self_release(plat_thread_t t) { (void)t; }
-void plat_thread_set_name(const char *name) { char b[16]; plat_thread_name_ascii(b, name); pthread_setname_np(pthread_self(), b); }   // ASCII only (plat_thread_name.h)
+void plat_thread_set_name(const char *name) { avoid_prime_core(); char b[16]; plat_thread_name_ascii(b, name); pthread_setname_np(pthread_self(), b); }   // ASCII only (plat_thread_name.h)
 // general host fix, not Peanuts-specific: excludes the guard page from the reported stack range.
 // Bionic's pthread_getattr_np range starts at the mapping base, so it includes the PROT_NONE guard below the stack (glibc and Darwin leave it out). svcQueryMemory reports this range
 // as the main thread stack and IL2CPP's GC scans all of it: Fire Emblem Engage faulted in the guard page (main+0x4731f4, GC_mark_from) ~1 s after nnMain. The guard is left out here
@@ -343,7 +366,7 @@ int plat_threads(plat_thread_t **list, unsigned *n) {
 void plat_threads_release(plat_thread_t *list, unsigned n) { (void)n; free(list); }
 // Classes as nice values (Android's THREAD_PRIORITY_DISPLAY -4, default 0, BACKGROUND 10); setpriority with a thread ID sets that thread only
 static int qos_nice(plat_qos_t q) { return q == PLAT_QOS_USER_INTERACTIVE ? -4 : q == PLAT_QOS_UTILITY ? 10 : 0; }
-int plat_qos_set_self(plat_qos_t q) { return setpriority(PRIO_PROCESS, (id_t)gettid(), qos_nice(q)) ? -1 : 0; }
+int plat_qos_set_self(plat_qos_t q) { avoid_prime_core(); return setpriority(PRIO_PROCESS, (id_t)gettid(), qos_nice(q)) ? -1 : 0; }
 plat_qos_t plat_qos_of(pthread_t t) {
     errno = 0; int n = getpriority(PRIO_PROCESS, (id_t)pthread_gettid_np(t));
     if (errno) return PLAT_QOS_UNSPECIFIED;
