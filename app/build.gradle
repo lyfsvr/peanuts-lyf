@@ -552,15 +552,17 @@ android {
         release { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
         debug { manifest.srcFile 'src/ondevice/AndroidManifest.xml' }
     }
-    signingConfigs {
+        signingConfigs {
         if (nxRelease) live { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }
+        if (!nxRelease && signStore && signAlias && signPass && new File(signStore).isFile())
+            custom { storeFile file(signStore); storePassword signPass; keyAlias signAlias; keyPassword signPass }
     }
     buildTypes {
         debug { jniDebuggable true }
         release {
             minifyEnabled false
             debuggable !nxRelease       // bring-up builds: run-as and the app's files stay reachable over adb; the release is not debuggable
-            signingConfig nxRelease ? signingConfigs.live : signingConfigs.debug
+            signingConfig nxRelease ? signingConfigs.live : (signingConfigs.findByName('custom') ?: signingConfigs.debug)
         }
     }
     externalNativeBuild {
