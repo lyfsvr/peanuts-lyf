@@ -282,13 +282,13 @@ static aaudio_result_t aa_open(struct aa_out *o) {
         o->scratch = malloc((size_t)o->scratch_frames * 2 * o->ch);
         if (!o->scratch) { aa_close(o); atomic_store(&o->lost, 1); return AAUDIO_ERROR_NO_MEMORY; }
     }
-    int32_t burst = AAudioStream_getFramesPerBurst(o->s), want = 4 * burst;
+    int32_t burst = AAudioStream_getFramesPerBurst(o->s), want = 6 * burst;
     {   // the ring (see struct aa_out)
         const char *fe = getenv("DM_AUDIO_FEED"); int feed = fe ? atoi(fe) != 0 : !o->a->host_out && burst >= (int32_t)((int64_t)FEED_MIN_BURST * o->rate / RATE);
         // (not the audio renderer's own output by default: games pace on its consumption, and Metroid Dread's cutscenes stalled behind the ring, 2026-11-14)
         if (feed && o->ch <= FEED_MAXCH && (o->ring = malloc((size_t)FEED_RING * 2 * o->ch))) o->target = (uint32_t)((int64_t)burst * RATE / o->rate) + RATE / 200;
     }
-    if (want < o->rate / 100) want = o->rate / 100;
+    if (want < o->rate / 50) want = o->rate / 50;
     const char *e = getenv("DM_DBG_AU_FRAMES"); if (e && atoi(e) > 0) want = atoi(e);
     int32_t got = AAudioStream_setBufferSizeInFrames(o->s, want);
     LOG("audio #%d AAudio stream: %d Hz, %d channels, burst %d frames, buffer %d frames (asked %d), %s, %s, device %d", o->a->id, o->rate, o->ch, burst, got, want,
