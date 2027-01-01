@@ -729,4 +729,18 @@ public final class Prefs {
      *  shipped (16:9). GameActivity passes DM_PATCH_VARIANT=<variant> and DM_VK_PICTURE_ASPECT=<label>; the pack holds both versions (pack_android.py rewrite_variants) */
     static String aspect(Context c, String titleId) { return of(c).getString(gameKey("aspect", titleId), null); }
     static void aspect(Context c, String titleId, String label) { put(c, gameKey("aspect", titleId), label); }
+        /** Sustained performance mode (GameActivity): caps peak clocks for cooler, steadier 30 fps play */
+    static boolean sustainedPerf(Context c, String titleId) { return of(c).getBoolean(gameKey("sustained_perf", titleId), false); }
+    static void sustainedPerf(Context c, String titleId, boolean on) { of(c).edit().putBoolean(gameKey("sustained_perf", titleId), on).commit(); }
+
+    /** Per-game FPS fine-tune offset (-5..+5): added to non-zero DM_FPS_TARGET / DM_FPS_LIMIT in GameActivity */
+    static int fpsOffset(Context c, String titleId) {
+        int v = of(c).getInt(gameKey("fps_offset", titleId), 0);
+        return Math.max(-5, Math.min(5, v));
+    }
+    static void fpsOffset(Context c, String titleId, int offset) {
+        int v = Math.max(-5, Math.min(5, offset));
+        if (v == 0) of(c).edit().remove(gameKey("fps_offset", titleId)).commit();
+        else of(c).edit().putInt(gameKey("fps_offset", titleId), v).commit();
+    }
 }
