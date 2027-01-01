@@ -481,7 +481,7 @@ DM_VK_PASS_KEEP	developer	Graphics			text			both
 DM_VK_PCACHE	developer	Diagnostics			text			both						
 DM_VK_PCACHE_KEEP	developer	Memory			text			both						
 DM_VK_PCACHE_SAVE_BIG_S	developer	Memory			text			both						The large pipeline cache's save interval
-DM_VK_PCACHE_SAVE_S	developer	Memory			text			both						
+DM_VK_PCACHE_SAVE_S	advanced	Memory	Pipeline cache save interval	game stutters periodically when saving shaders (higher reduces mid-game saves)	number	15..600 s|30,60,120,300	Host default (30 s)	both						
 DM_VK_PEEK_DUMP	developer	Diagnostics			text			both						
 DM_VK_PICTURE_ASPECT	developer	Graphics			text			both						
 DM_VK_PICTURE_SIZE	developer	Graphics			text			both						
